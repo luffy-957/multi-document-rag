@@ -218,19 +218,85 @@ class ConversationDetailView(APIView):
 
         except Conversation.DoesNotExist:
             return Response(
-                {
-                    "error": (
-                        "Conversation not found."
-                    )
-                },
+                {"error": "Conversation not found."},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
-        serializer = ConversationSerializer(
-            conversation
-        )
+        serializer = ConversationSerializer(conversation)
 
         return Response(
             serializer.data,
             status=status.HTTP_200_OK,
+        )
+
+    def patch(self, request, conversation_id):
+        try:
+            conversation = Conversation.objects.get(
+                id=conversation_id
+            )
+
+        except Conversation.DoesNotExist:
+            return Response(
+                {"error": "Conversation not found."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        title = request.data.get("title", "")
+
+        if not isinstance(title, str):
+            return Response(
+                {"error": "Title must be a string."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        title = title.strip()
+
+        if not title:
+            return Response(
+                {"error": "Title cannot be empty."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        max_length = Conversation._meta.get_field(
+            "title"
+        ).max_length
+
+        if max_length and len(title) > max_length:
+            return Response(
+                {
+                    "error": (
+                        f"Title cannot exceed "
+                        f"{max_length} characters."
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        conversation.title = title
+
+        conversation.save(
+            update_fields=["title", "updated_at"]
+        )
+
+        return Response(
+            ConversationSerializer(conversation).data,
+            status=status.HTTP_200_OK,
+        )
+
+    def delete(self, request, conversation_id):
+        try:
+            conversation = Conversation.objects.get(
+                id=conversation_id
+            )
+
+        except Conversation.DoesNotExist:
+            return Response(
+                {"error": "Conversation not found."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        conversation.delete()
+
+        return Response(
+            status=status.HTTP_204_NO_CONTENT,
         )

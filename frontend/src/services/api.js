@@ -148,3 +148,57 @@ export async function deleteDocument(documentId) {
 
   return true
 }
+
+export async function renameConversation(
+  conversationId,
+  title,
+) {
+  const response = await fetch(
+    `${API_BASE_URL}/chat/${conversationId}/`,
+    {
+      method: "PATCH",
+
+      headers: {
+        "Content-Type": "application/json",
+      },
+
+      body: JSON.stringify({ title }),
+    },
+  )
+
+  const data = await response.json().catch(() => ({}))
+
+  if (!response.ok) {
+    throw new Error(
+      data.error ||
+      data.detail ||
+      "Failed to rename conversation.",
+    )
+  }
+
+  return data
+}
+
+
+export async function deleteConversation(
+  conversationId,
+) {
+  const response = await fetch(
+    `${API_BASE_URL}/chat/${conversationId}/`,
+    {
+      method: "DELETE",
+    },
+  )
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}))
+
+    throw new Error(
+      data.error ||
+      data.detail ||
+      "Failed to delete conversation.",
+    )
+  }
+
+  return true
+}
