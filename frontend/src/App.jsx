@@ -12,6 +12,8 @@ import {
   getDocuments,
   uploadDocument,
   deleteDocument,
+  renameConversation,
+  deleteConversation,
 } from "./services/api"
 
 
@@ -44,6 +46,9 @@ function App() {
     useState(true)
 
   const [isDeletingDocument, setIsDeletingDocument] =
+    useState(false)
+
+  const [isManagingConversation, setIsManagingConversation] =
     useState(false)
 
   // --------------------------------------------------
@@ -106,7 +111,64 @@ function App() {
       setIsLoadingConversations(false)
     }
   }
+  //conversation rename handler
+  async function handleRenameConversation(id, title) {
+    if (
+      isLoading ||
+      isUploading ||
+      isDeletingDocument ||
+      isManagingConversation
+    ) {
+      return
+    }
 
+    setError(null)
+    setIsManagingConversation(true)
+
+    try {
+      await renameConversation(id, title)
+
+      await loadConversations()
+
+    } catch (error) {
+      setError(error.message)
+
+    } finally {
+      setIsManagingConversation(false)
+    }
+  }
+
+  //delete handler
+  async function handleDeleteConversation(id) {
+    if (
+      isLoading ||
+      isUploading ||
+      isDeletingDocument ||
+      isManagingConversation
+    ) {
+      return
+    }
+
+    setError(null)
+    setIsManagingConversation(true)
+
+    try {
+      await deleteConversation(id)
+
+      if (conversationId === id) {
+        setMessages([])
+        setConversationId(null)
+      }
+
+      await loadConversations()
+
+    } catch (error) {
+      setError(error.message)
+
+    } finally {
+      setIsManagingConversation(false)
+    }
+  }
   //Upload Handler
   async function handleUpload(file) {
     if (isUploading || isLoading || isDeletingDocument) {
@@ -356,11 +418,14 @@ function handleToggleDocument(documentId) {
         activeConversationId={conversationId}
         onNewChat={handleNewChat}
         onSelectConversation={handleSelectConversation}
+        onRenameConversation={handleRenameConversation}
+        onDeleteConversation={handleDeleteConversation}
         disabled={
           isLoading ||
           isUploading ||
           isDeletingDocument ||
-          isLoadingDocuments
+          isLoadingDocuments ||
+          isManagingConversation
         }
         documentPanelProps={{
           documents,
@@ -373,7 +438,8 @@ function handleToggleDocument(documentId) {
             isLoading ||
             isDeletingDocument ||
             isLoadingDocuments ||
-            isUploading,
+            isUploading ||
+            isManagingConversation,
         }}
       />
 
@@ -502,15 +568,23 @@ function handleToggleDocument(documentId) {
 
         <ChatInput
           onSend={handleSend}
+          isLoading={isLoading}
           disabled={
-            isLoading ||
             isLoadingConversations ||
             isLoadingDocuments ||
             isUploading ||
             isDeletingDocument ||
-            selectedDocumentIds.length === 0
+            isManagingConversation ||
+          selectedDocumentIds.length === 0
           }
-        />
+          placeholder={
+            isUploading
+              ? "Processing document..."
+              : selectedDocumentIds.length === 0
+                ? "Upload or select a processed PDF first..."
+                : "Ask about your documents..."
+          }
+        />        
 
       </main>
     </div>

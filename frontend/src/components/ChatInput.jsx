@@ -1,8 +1,12 @@
 import { useState } from "react"
+import { ArrowUp, LoaderCircle } from "lucide-react"
+
 
 function ChatInput({
   onSend,
   disabled = false,
+  isLoading = false,
+  placeholder = "Ask about your documents...",
 }) {
   const [value, setValue] = useState("")
 
@@ -11,7 +15,7 @@ function ChatInput({
 
     const question = value.trim()
 
-    if (!question || disabled) {
+    if (!question || disabled || isLoading) {
       return
     }
 
@@ -20,89 +24,69 @@ function ChatInput({
   }
 
   function handleKeyDown(event) {
-    if (event.key === "Enter" && !event.shiftKey) {
-      event.preventDefault()
+    if (
+      event.key === "Enter" &&
+      !event.shiftKey &&
+      !event.nativeEvent.isComposing
+    ) {
       handleSubmit(event)
     }
   }
 
   return (
     <div className="border-t border-zinc-800 p-4">
+
       <form
         onSubmit={handleSubmit}
         className="mx-auto max-w-3xl"
       >
-        <div
-          className="
-            flex
-            items-end
-            gap-2
-            rounded-2xl
-            border
-            border-zinc-700
-            bg-zinc-900
-            p-2
-            transition
-            focus-within:border-zinc-500
-          "
-        >
+
+        <div className="flex items-end gap-2 rounded-2xl border border-zinc-700 bg-zinc-900 p-2 focus-within:border-zinc-500">
+
           <textarea
             value={value}
             onChange={(event) =>
               setValue(event.target.value)
             }
             onKeyDown={handleKeyDown}
-            rows={1}
-            disabled={disabled}
+            rows={2}
+            disabled={disabled || isLoading}
             placeholder={
-              disabled
+              isLoading
                 ? "Generating answer..."
-                : "Ask about your documents..."
+                : placeholder
             }
-            className="
-              min-h-10
-              flex-1
-              resize-none
-              bg-transparent
-              px-3
-              py-2
-              text-sm
-              text-zinc-100
-              outline-none
-              placeholder:text-zinc-600
-              disabled:cursor-not-allowed
-            "
+            className="min-h-10 flex-1 resize-none bg-transparent px-3 py-2 text-sm text-zinc-100 outline-none placeholder:text-zinc-500 disabled:cursor-not-allowed"
           />
 
           <button
             type="submit"
+            aria-label="Send message"
             disabled={
-              disabled || !value.trim()
+              disabled ||
+              isLoading ||
+              !value.trim()
             }
-            className="
-              flex
-              h-10
-              w-10
-              shrink-0
-              items-center
-              justify-center
-              rounded-xl
-              bg-zinc-100
-              text-zinc-900
-              transition
-              hover:bg-white
-              disabled:cursor-not-allowed
-              disabled:opacity-40
-            "
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-zinc-100 text-zinc-900 hover:bg-white disabled:cursor-not-allowed disabled:opacity-40"
           >
-            ↑
+
+            {isLoading ? (
+              <LoaderCircle
+                size={18}
+                className="animate-spin"
+              />
+            ) : (
+              <ArrowUp size={18} />
+            )}
+
           </button>
+
         </div>
 
         <p className="mt-2 text-center text-xs text-zinc-600">
-          Press Enter to send · Shift + Enter for a
-          new line
+          Press Enter to send · Shift + Enter for a new line
         </p>
+
       </form>
     </div>
   )

@@ -1,23 +1,61 @@
+import { useState } from "react"
+
+import {
+  Plus,
+  MoreHorizontal,
+  Pencil,
+  Trash2,
+  MessageSquare,
+} from "lucide-react"
+
 import DocumentPanel from "./DocumentPanel"
 
+
 function Sidebar({
-  conversations,
+  conversations = [],
   activeConversationId,
   onNewChat,
   onSelectConversation,
+  onRenameConversation,
+  onDeleteConversation,
   documentPanelProps,
   disabled = false,
 }) {
+  const [openMenuId, setOpenMenuId] = useState(null)
+
+  function handleRename(conversation) {
+    setOpenMenuId(null)
+
+    const title = window.prompt(
+      "Rename conversation",
+      conversation.title,
+    )
+
+    if (title === null || !title.trim()) {
+      return
+    }
+
+    onRenameConversation(
+      conversation.id,
+      title.trim(),
+    )
+  }
+
+  function handleDelete(conversation) {
+    setOpenMenuId(null)
+
+    const confirmed = window.confirm(
+      `Delete "${conversation.title}" permanently?`
+    )
+
+    if (confirmed) {
+      onDeleteConversation(conversation.id)
+    }
+  }
+
   return (
-    <aside
-      className="
-        w-72
-        shrink-0
-        border-r
-        border-zinc-800
-        bg-zinc-900
-      "
-    >
+    <aside className="w-72 shrink-0 border-r border-zinc-800 bg-zinc-900">
+
       <div className="flex h-full flex-col">
 
         {/* Header */}
@@ -34,88 +72,125 @@ function Sidebar({
         {/* New Chat */}
         <div className="p-3">
           <button
-            onClick={onNewChat}
-            className="
-              w-full
-              rounded-lg
-              border
-              border-zinc-700
-              bg-zinc-800
-              px-4
-              py-2
-              text-sm
-              font-medium
-              transition
-              hover:bg-zinc-700
-            "
+            disabled={disabled}
+            onClick={() => {
+              setOpenMenuId(null)
+              onNewChat()
+            }}
+            className="flex w-full items-center justify-center gap-2 rounded-lg border border-zinc-700 bg-zinc-800 px-4 py-2 text-sm font-medium hover:bg-zinc-700 disabled:opacity-50"
           >
-            + New Chat
+            <Plus size={16} />
+            New Chat
           </button>
         </div>
 
         {/* Conversations */}
-        <div className="flex-1 overflow-y-auto px-3">
+        <div className="min-h-0 flex-1 overflow-y-auto px-3">
 
-          <p
-            className="
-              px-2
-              py-2
-              text-xs
-              font-medium
-              uppercase
-              tracking-wider
-              text-zinc-500
-            "
-          >
+          <p className="px-2 py-2 text-xs font-medium uppercase tracking-wider text-zinc-500">
             Conversations
           </p>
 
-          {conversations.length === 0 ? (
+          {conversations.length === 0 && (
             <p className="px-2 py-3 text-xs text-zinc-600">
               No conversations yet.
             </p>
-          ) : (
-            <div className="space-y-1">
-              {conversations.map(
-                (conversation) => {
-                  const isActive =
-                    conversation.id ===
-                    activeConversationId
+          )}
 
-                  return (
+          <div className="space-y-1">
+
+            {conversations.map((conversation) => {
+              const isActive =
+                conversation.id === activeConversationId
+
+              return (
+                <div key={conversation.id}>
+
+                  <div
+                    className={`group flex items-center rounded-lg ${
+                      isActive
+                        ? "bg-zinc-800"
+                        : "hover:bg-zinc-800/60"
+                    }`}
+                  >
+
                     <button
-                      key={conversation.id}
+                      disabled={disabled}
+                      onClick={() => {
+                        setOpenMenuId(null)
+                        onSelectConversation(conversation.id)
+                      }}
+                      className="flex min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left text-sm disabled:opacity-50"
+                    >
+                      <MessageSquare
+                        size={14}
+                        className="shrink-0 text-zinc-500"
+                      />
+
+                      <span className="truncate">
+                        {conversation.title}
+                      </span>
+                    </button>
+
+                    <button
+                      disabled={disabled}
+                      aria-label="Conversation options"
+                      aria-expanded={
+                        openMenuId === conversation.id
+                      }
                       onClick={() =>
-                        onSelectConversation(
-                          conversation.id,
+                        setOpenMenuId(
+                          openMenuId === conversation.id
+                            ? null
+                            : conversation.id
                         )
                       }
-                      className={`
-                        w-full
-                        truncate
-                        rounded-lg
-                        px-3
-                        py-2
-                        text-left
-                        text-sm
-                        transition
-                        ${
-                          isActive
-                            ? "bg-zinc-800 text-zinc-100"
-                            : "text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-200"
-                        }
-                      `}
+                      className="mr-1 rounded p-2 text-zinc-400 hover:bg-zinc-700 hover:text-white disabled:opacity-40"
                     >
-                      {conversation.title}
+                      <MoreHorizontal size={16} />
                     </button>
-                  )
-                },
-              )}
-            </div>
-          )}
+
+                  </div>
+
+                  {/* Conversation menu */}
+                  {openMenuId === conversation.id && (
+                    <div className="my-1 ml-5 rounded-lg border border-zinc-700 bg-zinc-800 p-1">
+
+                      <button
+                        disabled={disabled}
+                        onClick={() =>
+                          handleRename(conversation)
+                        }
+                        className="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-xs hover:bg-zinc-700"
+                      >
+                        <Pencil size={14} />
+                        Rename
+                      </button>
+
+                      <button
+                        disabled={disabled}
+                        onClick={() =>
+                          handleDelete(conversation)
+                        }
+                        className="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-xs text-red-400 hover:bg-red-950"
+                      >
+                        <Trash2 size={14} />
+                        Delete
+                      </button>
+
+                    </div>
+                  )}
+
+                </div>
+              )
+            })}
+
+          </div>
         </div>
-        <DocumentPanel disabled={disabled} {...documentPanelProps} />
-        
+
+        {/* Document Management */}
+        <DocumentPanel {...documentPanelProps} />
+
         {/* Footer */}
         <div className="border-t border-zinc-800 p-3">
           <p className="text-xs text-zinc-600">
