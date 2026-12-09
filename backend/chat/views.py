@@ -1,6 +1,7 @@
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from documents.models import Document
 
 from rag.services.rag_service import RAGService
 
@@ -46,6 +47,41 @@ class ChatView(APIView):
             4,
         )
 
+        processed_ids = list(
+            Document.objects.filter(
+                status=Document.Status.PROCESSED
+            ).values_list("id", flat=True)
+        )
+
+        if document_ids:
+            invalid_ids = set(document_ids) - set(processed_ids)
+
+            if invalid_ids:
+                return Response(
+                    {
+                        "error": (
+                            "Some selected documents do not exist "
+                            "or have not been processed."
+                        ),
+                        "invalid_document_ids": sorted(invalid_ids),
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+        else:
+            document_ids = processed_ids
+
+        if not document_ids:
+            return Response(
+                {
+                    "error": (
+                        "No processed documents available. "
+                        "Please upload a PDF first."
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )        
+
         # --------------------------------------------------
         # Get or create conversation
         # --------------------------------------------------
@@ -81,10 +117,7 @@ class ChatView(APIView):
             content=question,
         )
 
-        # --------------------------------------------------
         # Build previous conversation history
-        # --------------------------------------------------
-
         previous_messages = (
             conversation.messages
             .exclude(
@@ -101,9 +134,7 @@ class ChatView(APIView):
             for message in previous_messages
         ]
 
-        # --------------------------------------------------
         # Run RAG
-        # --------------------------------------------------
 
         try:
             rag_service = RAGService()
@@ -126,9 +157,7 @@ class ChatView(APIView):
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
-        # --------------------------------------------------
         # Save assistant message
-        # --------------------------------------------------
 
         assistant_message = Message.objects.create(
             conversation=conversation,

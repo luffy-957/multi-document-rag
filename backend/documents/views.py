@@ -26,13 +26,11 @@ class DocumentUploadView(APIView):
         document = serializer.save()
 
         try:
-            # Tell the database that RAG processing has started.
             document.status = Document.Status.PROCESSING
             document.save(
                 update_fields=["status", "updated_at"]
             )
 
-            # Run the RAG ingestion pipeline.
             ingestion_service = IngestionService()
 
             result = ingestion_service.ingest_document(
@@ -40,7 +38,6 @@ class DocumentUploadView(APIView):
                 document_id=document.id,
             )
 
-            # Processing succeeded.
             document.status = Document.Status.PROCESSED
             document.save(
                 update_fields=["status", "updated_at"]
@@ -52,17 +49,13 @@ class DocumentUploadView(APIView):
                         document
                     ).data,
                     "ingestion": {
-                        "chunk_count": result[
-                            "chunk_count"
-                        ],
+                        "chunk_count": result["chunk_count"],
                     },
                 },
                 status=status.HTTP_201_CREATED,
             )
 
         except Exception as exc:
-            # Keep the document record so that we can inspect
-            # and eventually retry failed processing.
             document.status = Document.Status.FAILED
             document.save(
                 update_fields=["status", "updated_at"]
@@ -75,6 +68,72 @@ class DocumentUploadView(APIView):
                     "document": DocumentSerializer(
                         document
                     ).data,
+                },
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+
+class DocumentListView(APIView):
+
+    def get(self, request):
+        documents = Document.objects.all().order_by(
+            "-uploaded_at"
+        )
+
+        serializer = DocumentSerializer(
+            documents,
+            many=True,
+        )
+
+        return Response(
+            serializer.data,
+            status=status.HTTP_200_OK,
+        )
+
+
+class DocumentDetailView(APIView):
+
+    def delete(self, request, document_id):
+        try:
+            document = Document.objects.get(
+                id=document_id
+            )
+
+        except Document.DoesNotExist:
+            return Response(
+                {"error": "Document not found."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        if document.status == Document.Status.PROCESSING:
+            return Response(
+                {"error": "Document is still processing."},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        try:
+            # Delete associated embeddings from ChromaDB
+            ingestion_service = IngestionService()
+
+            ingestion_service.delete_document(
+                document_id=document.id
+            )
+
+            # Delete the physical PDF
+            document.file.delete(save=False)
+
+            # Delete the database record
+            document.delete()
+
+            return Response(
+                status=status.HTTP_204_NO_CONTENT
+            )
+
+        except Exception as exc:
+            return Response(
+                {
+                    "error": "Failed to delete document.",
+                    "detail": str(exc),
                 },
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )

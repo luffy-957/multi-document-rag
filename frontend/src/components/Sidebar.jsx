@@ -1,8 +1,12 @@
+import DocumentPanel from "./DocumentPanel"
+
 function Sidebar({
   conversations,
   activeConversationId,
   onNewChat,
   onSelectConversation,
+  documentPanelProps,
+  disabled = false,
 }) {
   return (
     <aside
@@ -110,7 +114,8 @@ function Sidebar({
             </div>
           )}
         </div>
-
+        <DocumentPanel disabled={disabled} {...documentPanelProps} />
+        
         {/* Footer */}
         <div className="border-t border-zinc-800 p-3">
           <p className="text-xs text-zinc-600">

@@ -9,6 +9,9 @@ import {
   getConversation,
   getConversations,
   sendChatMessage,
+  getDocuments,
+  uploadDocument,
+  deleteDocument,
 } from "./services/api"
 
 
@@ -29,10 +32,55 @@ function App() {
 
   const [error, setError] = useState(null)
 
+  const [documents, setDocuments] = useState([])
+
+  const [selectedDocumentIds, setSelectedDocumentIds] =
+    useState([])
+
+  const [isUploading, setIsUploading] =
+    useState(false)
+
+  const [isLoadingDocuments, setIsLoadingDocuments] =
+    useState(true)
+
+  const [isDeletingDocument, setIsDeletingDocument] =
+    useState(false)
 
   // --------------------------------------------------
-  // Load conversations when app starts
+  // Load conversations and document panel when app starts
   // --------------------------------------------------
+  useEffect(() => {
+    loadDocuments(true)
+  }, [])
+
+  async function loadDocuments(selectAll = false) {
+    setIsLoadingDocuments(true)
+
+    try {
+      const data = await getDocuments()
+
+      setDocuments(data)
+
+      const processedIds = data
+        .filter((document) =>
+          document.status === "processed"
+        )
+        .map((document) => document.id)
+
+      setSelectedDocumentIds((current) =>
+        selectAll
+          ? processedIds
+          : current.filter((id) =>
+              processedIds.includes(id)
+            )
+      )
+
+    } catch (error) {
+      setError(error.message)
+    } finally {
+      setIsLoadingDocuments(false)
+    }
+  }
 
   useEffect(() => {
     loadConversations()
@@ -59,13 +107,98 @@ function App() {
     }
   }
 
+  //Upload Handler
+  async function handleUpload(file) {
+    if (isUploading || isLoading || isDeletingDocument) {
+      return
+    }
 
-  // --------------------------------------------------
+    if (!file.name.toLowerCase().endsWith(".pdf")) {
+      setError("Only PDF files are allowed.")
+      return
+    }
+
+    if (file.size > 20 * 1024 * 1024) {
+      setError("PDF file must not exceed 20 MB.")
+      return
+    }
+
+    setError(null)
+    setIsUploading(true)
+
+    try {
+      const result = await uploadDocument(file)
+
+      await loadDocuments()
+
+      if (result.document.status === "processed") {
+        setSelectedDocumentIds((current) => [
+          ...new Set([
+            ...current,
+            result.document.id,
+          ]),
+        ])
+      }
+
+    } catch (error) {
+      setError(error.message)
+
+      await loadDocuments()
+
+    } finally {
+      setIsUploading(false)
+    }
+  }
+
+  //delete handler
+
+  async function handleDeleteDocument(documentId) {
+    if (isLoading || isUploading || isDeletingDocument) {
+      return
+    }
+
+    const confirmed = window.confirm(
+      "Delete this document and its indexed embeddings?"
+    )
+
+    if (!confirmed) {
+      return
+    }
+
+    setError(null)
+    setIsDeletingDocument(true)
+
+    try {
+      await deleteDocument(documentId)
+
+      setSelectedDocumentIds((current) =>
+        current.filter((id) => id !== documentId)
+      )
+
+      await loadDocuments()
+
+    } catch (error) {
+      setError(error.message)
+      await loadDocuments()
+
+    } finally {
+      setIsDeletingDocument(false)
+    }
+  }
   // Send message
-  // --------------------------------------------------
 
   async function handleSend(question) {
-    if (isLoading) {
+    if (
+      isLoading ||
+      isUploading ||
+      isDeletingDocument ||
+      isLoadingDocuments
+    ) {
+      return
+    }
+
+    if (selectedDocumentIds.length === 0) {
+      setError("Please select at least one processed document.")
       return
     }
 
@@ -92,7 +225,7 @@ function App() {
         await sendChatMessage({
           question,
           conversationId,
-          documentIds: [],
+          documentIds: selectedDocumentIds,
           k: 4,
         })
 
@@ -135,11 +268,14 @@ function App() {
     }
   }
 
-
-  // --------------------------------------------------
+function handleToggleDocument(documentId) {
+  setSelectedDocumentIds((current) =>
+    current.includes(documentId)
+      ? current.filter((id) => id !== documentId)
+      : [...current, documentId]
+  )
+}
   // Create new chat
-  // --------------------------------------------------
-
   function handleNewChat() {
     setMessages([])
     setConversationId(null)
@@ -147,9 +283,7 @@ function App() {
   }
 
 
-  // --------------------------------------------------
   // Load an existing conversation
-  // --------------------------------------------------
 
   async function handleSelectConversation(
     id,
@@ -219,13 +353,28 @@ function App() {
 
       <Sidebar
         conversations={conversations}
-        activeConversationId={
-          conversationId
-        }
+        activeConversationId={conversationId}
         onNewChat={handleNewChat}
-        onSelectConversation={
-          handleSelectConversation
+        onSelectConversation={handleSelectConversation}
+        disabled={
+          isLoading ||
+          isUploading ||
+          isDeletingDocument ||
+          isLoadingDocuments
         }
+        documentPanelProps={{
+          documents,
+          selectedDocumentIds,
+          onUpload: handleUpload,
+          onDelete: handleDeleteDocument,
+          onToggleDocument: handleToggleDocument,
+          isUploading,
+          disabled:
+            isLoading ||
+            isDeletingDocument ||
+            isLoadingDocuments ||
+            isUploading,
+        }}
       />
 
       <main className="flex min-w-0 flex-1 flex-col">
@@ -355,7 +504,11 @@ function App() {
           onSend={handleSend}
           disabled={
             isLoading ||
-            isLoadingConversations
+            isLoadingConversations ||
+            isLoadingDocuments ||
+            isUploading ||
+            isDeletingDocument ||
+            selectedDocumentIds.length === 0
           }
         />
 
